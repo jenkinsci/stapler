@@ -71,7 +71,7 @@
       <dependency>
         <groupId>org.jenkins-ci.main</groupId>
         <artifactId>jenkins-test-harness-htmlunit</artifactId>
-        <version>236.v41eed21a_0b_16</version>
+        <version>238.v8ce443a_a_d3f4</version>
       </dependency>
       <dependency>
         <groupId>org.kohsuke.metainf-services</groupId>
