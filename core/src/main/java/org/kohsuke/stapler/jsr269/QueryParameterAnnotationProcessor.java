@@ -4,7 +4,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
-import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -30,7 +30,7 @@ public class QueryParameterAnnotationProcessor extends AbstractProcessorImpl {
     public boolean process(Set<? extends TypeElement> annotations, RoundEnvironment roundEnv) {
         try {
             Set<? extends Element> params = roundEnv.getElementsAnnotatedWith(QueryParameter.class);
-            Set<ExecutableElement> methods = new HashSet<>();
+            Set<ExecutableElement> methods = new LinkedHashSet<>();
 
             for (Element p : params) {
                 // at least in JDK7u3, if some of the annotation types doesn't resolve, they end up showing up
@@ -42,18 +42,20 @@ public class QueryParameterAnnotationProcessor extends AbstractProcessorImpl {
 
             Map<String, String> output = new HashMap<>();
             for (ExecutableElement m : methods) {
+                TypeElement t = (TypeElement) m.getEnclosingElement();
+                String name = t.getQualifiedName().toString().replace('.', '/') + "/" + m.getSimpleName() + ".stapler";
                 String paramNames = m.getParameters().stream()
                         .map(VariableElement::getSimpleName)
                         .collect(Collectors.joining(","));
-                String existing = output.get(m.getSimpleName().toString());
+                String existing = output.get(name);
                 /*
-                 * Allow multiple methods to have the same name but different argument types as long as the arguments
-                 * have the same names. This allows deprecated StaplerRequest/StaplerResponse methods to coexist
-                 * alongside non-deprecated StaplerRequest2/StaplerResponse2 methods.
+                 * Allow multiple methods to have the same name in the same class with different argument types as long
+                 * as the arguments have the same names. This allows deprecated StaplerRequest/StaplerResponse methods
+                 * to coexist alongside non-deprecated StaplerRequest2/StaplerResponse2 methods.
                  */
                 if (existing == null || !existing.equals(paramNames)) {
-                    write(paramNames, m);
-                    output.put(m.getSimpleName().toString(), paramNames);
+                    write(name, paramNames, m);
+                    output.put(name, paramNames);
                 }
             }
         } catch (IOException e) {
@@ -72,12 +74,14 @@ public class QueryParameterAnnotationProcessor extends AbstractProcessorImpl {
     }
 
     /**
+     * @param name
+     *      Resource path of the {@code .stapler} file to generate
+     * @param paramNames
+     *      Comma-separated parameter names
      * @param m
      *      Method whose parameter has {@link QueryParameter}
      */
-    private void write(String paramNames, ExecutableElement m) throws IOException {
-        TypeElement t = (TypeElement) m.getEnclosingElement();
-        String name = t.getQualifiedName().toString().replace('.', '/') + "/" + m.getSimpleName() + ".stapler";
+    private void write(String name, String paramNames, ExecutableElement m) throws IOException {
         FileObject f = createResource(name);
         notice("Generating " + name, m);
 
